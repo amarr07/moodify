@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Moodify - Music Mood Recommendation</title>
+    <link rel="icon" href="{{ url_for('static', filename='favicon.ico') }}" type="image/x-icon">
+    
+    <!-- Bootstrap 5 CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    
+    <!-- Font Awesome for icons -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    
+    <style>
+        body {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        .main-container {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 20px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+            backdrop-filter: blur(10px);
+            margin: 2rem auto;
+            padding: 2rem;
+            max-width: 1200px;
+        }
+        
+        .mood-card {
+            background: linear-gradient(145deg, #ffffff, #f0f0f0);
+            border: none;
+            border-radius: 15px;
+            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.1);
+            transition: all 0.3s ease;
+            cursor: pointer;
+            margin-bottom: 1rem;
+        }
+        
+        .mood-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.15);
+        }
+        
+        .mood-card.selected {
+            background: linear-gradient(145deg, #667eea, #764ba2);
+            color: white;
+            transform: translateY(-5px);
+        }
+        
+        .mood-icon {
+            font-size: 2rem;
+            margin-bottom: 0.5rem;
+        }
+        
+        .track-item {
+            background: #f8f9fa;
+            border-left: 4px solid #667eea;
+            margin-bottom: 0.5rem;
+            border-radius: 0 8px 8px 0;
+            transition: all 0.2s ease;
+        }
+        
+        .track-item:hover {
+            background: #e9ecef;
+            border-left-color: #764ba2;
+        }
+        
+        .btn-primary {
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            border: none;
+            border-radius: 25px;
+            padding: 12px 30px;
+            font-weight: 600;
+            transition: all 0.3s ease;
+        }
+        
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(102, 126, 234, 0.3);
+        }
+        
+        .btn-success {
+            background: linear-gradient(45deg, #28a745, #20c997);
+            border: none;
+            border-radius: 25px;
+            padding: 12px 30px;
+            font-weight: 600;
+        }
+        
+        .alert {
+            border-radius: 15px;
+            border: none;
+        }
+        
+        .mood-count {
+            font-size: 0.8rem;
+            opacity: 0.7;
+        }
+        
+        .brand-title {
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            font-weight: bold;
+            font-size: 2.5rem;
+        }
+    </style>
+</head>
+<body>
+    <div class="container-fluid">
+        <div class="main-container">
+            <!-- Header -->
+            <div class="text-center mb-4">
+                <h1 class="brand-title">
+                    <i class="fas fa-music me-2"></i>Moodify
+                </h1>
+                <p class="lead text-muted">Discover music that matches your mood</p>
+            </div>
+
+            <!-- Flash Messages -->
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                    {% for category, message in messages %}
+                        <div class="alert alert-{{ 'danger' if category == 'error' else category }} alert-dismissible fade show" role="alert">
+                            <i class="fas fa-{{ 'exclamation-triangle' if category == 'error' else 'info-circle' if category == 'info' else 'check-circle' if category == 'success' else 'exclamation-circle' }} me-2"></i>
+                            {{ message }}
+                            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                        </div>
+                    {% endfor %}
+                {% endif %}
+            {% endwith %}
+
+            <!-- Error Display -->
+            {% if error %}
+                <div class="alert alert-danger text-center">
+                    <i class="fas fa-exclamation-triangle me-2"></i>
+                    {{ error }}
+                </div>
+            {% endif %}
+
+            <!-- Mood Selection Form -->
+            {% if not error %}
+            <form method="POST" action="{{ url_for('recommend') }}" id="moodForm">
+                <div class="row mb-4">
+                    <div class="col-12">
+                        <h3 class="text-center mb-4">
+                            <i class="fas fa-palette me-2"></i>How are you feeling today?
+                        </h3>
+                    </div>
+                </div>
+
+                <div class="row g-3 mb-4">
+                    {% for mood in moods %}
+                    <div class="col-md-4 col-sm-6">
+                        <div class="card mood-card h-100" onclick="selectMood('{{ mood }}')">
+                            <div class="card-body text-center">
+                                <div class="mood-icon">
+                                    {% if mood == 'excited' %}
+                                        <i class="fas fa-bolt text-warning"></i>
+                                    {% elif mood == 'happy' %}
+                                        <i class="fas fa-smile text-success"></i>
+                                    {% elif mood == 'calm' %}
+                                        <i class="fas fa-leaf text-info"></i>
+                                    {% elif mood == 'tired' %}
+                                        <i class="fas fa-bed text-secondary"></i>
+                                    {% elif mood == 'bored' %}
+                                        <i class="fas fa-yawn text-muted"></i>
+                                    {% elif mood == 'sad' %}
+                                        <i class="fas fa-frown text-primary"></i>
+                                    {% elif mood == 'nervous' %}
+                                        <i class="fas fa-heartbeat text-danger"></i>
+                                    {% elif mood == 'angry' %}
+                                        <i class="fas fa-fire text-danger"></i>
+                                    {% elif mood == 'stressed' %}
+                                        <i class="fas fa-dizzy text-warning"></i>
+                                    {% endif %}
+                                </div>
+                                <h5 class="card-title text-capitalize">{{ mood }}</h5>
+                                {% if mood_counts and mood in mood_counts %}
+                                    <small class="mood-count">{{ mood_counts[mood] }} tracks available</small>
+                                {% endif %}
+                            </div>
+                            <input type="radio" name="mood" value="{{ mood }}" class="d-none" id="mood_{{ mood }}">
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+
+                <div class="text-center">
+                    <button type="submit" class="btn btn-primary btn-lg" id="submitBtn" disabled>
+                        <i class="fas fa-search me-2"></i>Find My Music
+                    </button>
+                </div>
+            </form>
+            {% endif %}
+
+            <!-- Recommended Tracks -->
+            {% if recommended_tracks %}
+            <div class="mt-5">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h3>
+                        <i class="fas fa-headphones me-2"></i>
+                        Recommended for {{ selected_mood.title() }} mood
+                    </h3>
+                    {% if show_spotify_button %}
+                    <a href="{{ url_for('spotify_auth') }}" class="btn btn-success">
+                        <i class="fab fa-spotify me-2"></i>Create Spotify Playlist
+                    </a>
+                    {% endif %}
+                </div>
+
+                <div class="row">
+                    <div class="col-12">
+                        <div class="alert alert-info">
+                            <i class="fas fa-info-circle me-2"></i>
+                            Found {{ recommended_tracks|length }} tracks based on actual model predictions for {{ selected_mood }} mood.
+                        </div>
+                    </div>
+                </div>
+
+                <div class="row">
+                    {% for track in recommended_tracks %}
+                    <div class="col-md-6 mb-2">
+                        <div class="track-item p-3">
+                            <div class="d-flex justify-content-between align-items-start">
+                                <div class="flex-grow-1">
+                                    <h6 class="mb-1 fw-bold">
+                                        {% if track.track_name %}
+                                            {{ track.track_name }}
+                                        {% else %}
+                                            <em>Unknown Track</em>
+                                        {% endif %}
+                                    </h6>
+                                    <p class="mb-1 text-muted">
+                                        <i class="fas fa-user me-1"></i>
+                                        {% if track.artist_name %}
+                                            {{ track.artist_name }}
+                                        {% else %}
+                                            <em>Unknown Artist</em>
+                                        {% endif %}
+                                    </p>
+                                    {% if track.genre %}
+                                    <small class="text-muted">
+                                        <i class="fas fa-tag me-1"></i>{{ track.genre }}
+                                    </small>
+                                    {% endif %}
+                                </div>
+                                <div class="text-end">
+                                    <small class="badge bg-secondary">
+                                        Predicted: {{ track.predicted_mood }}
+                                    </small>
+                                    {% if track.mood and track.mood != track.predicted_mood %}
+                                    <br><small class="badge bg-light text-dark mt-1">
+                                        Original: {{ track.mood }}
+                                    </small>
+                                    {% endif %}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+
+                <!-- Manual Download Option -->
+                <div class="mt-4 text-center">
+                    <small class="text-muted">
+                        <i class="fas fa-download me-2"></i>
+                        All recommendations are based on actual data and trained model predictions.
+                        {% if not show_spotify_button %}
+                        To enable Spotify integration, configure your Spotify API credentials.
+                        {% endif %}
+                    </small>
+                </div>
+            </div>
+            {% endif %}
+
+            <!-- Footer -->
+            <footer class="mt-5 pt-4 border-top text-center text-muted">
+                <p>
+                    <i class="fas fa-robot me-2"></i>
+                    Powered by machine learning and real music data analysis
+                </p>
+                <small>Moodify uses Decision Tree classification to match songs to your current mood</small>
+            </footer>
+        </div>
+    </div>
+
+    <!-- Bootstrap 5 JS -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    
+    <script>
+        let selectedMood = null;
+        
+        function selectMood(mood) {
+            // Remove previous selection
+            document.querySelectorAll('.mood-card').forEach(card => {
+                card.classList.remove('selected');
+            });
+            
+            // Add selection to clicked card
+            event.currentTarget.classList.add('selected');
+            
+            // Set the radio button
+            document.getElementById('mood_' + mood).checked = true;
+            selectedMood = mood;
+            
+            // Enable submit button
+            document.getElementById('submitBtn').disabled = false;
+        }
+        
+        // Handle form submission
+        document.getElementById('moodForm').addEventListener('submit', function(e) {
+            if (!selectedMood) {
+                e.preventDefault();
+                alert('Please select a mood before submitting.');
+            }
+        });
+        
+        // Auto-dismiss alerts after 5 seconds
+        setTimeout(function() {
+            const alerts = document.querySelectorAll('.alert-dismissible');
+            alerts.forEach(alert => {
+                if (alert.classList.contains('show')) {
+                    bootstrap.Alert.getOrCreateInstance(alert).close();
+                }
+            });
+        }, 5000);
+    </script>
+</body>
+</html>
